@@ -404,9 +404,17 @@ body:has(.comic-dialog[open]) { overflow: hidden; }
 }
 .comic-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .comic-card {
+  --card-ratio: 2.7777777778;
   position: relative; flex: none; overflow: hidden; margin: auto;
   width: min(100%, calc(100cqh * var(--card-ratio)));
   aspect-ratio: var(--card-ratio);
+  background: var(--paper);
+}
+.comic-crop {
+  position: absolute; overflow: hidden; left: 50%; top: 50%;
+  translate: -50% -50%;
+  width: min(100%, calc(100% * var(--crop-ratio) / var(--card-ratio)));
+  aspect-ratio: var(--crop-ratio);
 }
 .comic-card img { position: absolute; max-width: none; height: auto; pointer-events: none; user-select: none; }
 .is-zoomed .comic-scroll { touch-action: auto; }

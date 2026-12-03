@@ -510,9 +510,17 @@ body:has(.comic-dialog[open]) { overflow: hidden; }
 }
 .comic-scroll:focus-visible { outline: 3px solid var(--focus); outline-offset: -3px; }
 .comic-card {
+  --card-ratio: 2.7777777778;
   position: relative; flex: none; overflow: hidden; margin: auto;
   width: min(100%, calc(100cqh * var(--card-ratio)));
   aspect-ratio: var(--card-ratio);
+  background: var(--paper);
+}
+.comic-crop {
+  position: absolute; overflow: hidden; left: 50%; top: 50%;
+  translate: -50% -50%;
+  width: min(100%, calc(100% * var(--crop-ratio) / var(--card-ratio)));
+  aspect-ratio: var(--crop-ratio);
 }
 .comic-card img { position: absolute; max-width: none; height: auto; pointer-events: none; user-select: none; }
 .is-zoomed .comic-scroll { touch-action: auto; }
@@ -1143,9 +1151,11 @@ button.slot:not(:disabled):active {
     if (!COMIC_CARDS[index]) return;
     const [x, y, width, height] = COMIC_CARDS[index];
     const card = reader.querySelector(".comic-card");
-    const image = card.firstElementChild;
+    const crop = card.firstElementChild;
+    const image = crop.firstElementChild;
     reader.dataset.card = index;
-    card.style.setProperty("--card-ratio", width / height);
+    const ratio = width * 3344 / 1e3 / (height * 1882 / 563);
+    crop.style.setProperty("--crop-ratio", ratio);
     image.style.width = `${1e5 / width}%`;
     image.style.left = `${-100 * x / width}%`;
     image.style.top = `${-100 * y / height}%`;
@@ -1278,7 +1288,7 @@ button.slot:not(:disabled):active {
         h(
           "div",
           { class: "comic-scroll", tabindex: "0", "aria-label": "규칙 만화" },
-          h("div", { class: "comic-card" }, comic)
+          h("div", { class: "comic-card" }, h("div", { class: "comic-crop" }, comic))
         ),
         h(
           "nav",

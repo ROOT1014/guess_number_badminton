@@ -14,9 +14,12 @@ export function showComicCard(reader, index) {
   if (!COMIC_CARDS[index]) return;
   const [x, y, width, height] = COMIC_CARDS[index];
   const card = reader.querySelector('.comic-card');
-  const image = card.firstElementChild;
+  const crop = card.firstElementChild;
+  const image = crop.firstElementChild;
   reader.dataset.card = index;
-  card.style.setProperty('--card-ratio', width / height);
+  // Preserve the source proportions while fitting every crop in the same card.
+  const ratio = (width * 3344 / 1000) / (height * 1882 / 563);
+  crop.style.setProperty('--crop-ratio', ratio);
   image.style.width = `${100000 / width}%`;
   image.style.left = `${-100 * x / width}%`;
   image.style.top = `${-100 * y / height}%`;
@@ -135,7 +138,7 @@ export function render(document, match, view) {
     });
     const reader = h('div', { class: 'comic-reader' },
       h('div', { class: 'comic-scroll', tabindex: '0', 'aria-label': '규칙 만화' },
-        h('div', { class: 'comic-card' }, comic)),
+        h('div', { class: 'comic-card' }, h('div', { class: 'comic-crop' }, comic))),
       h('nav', { class: 'comic-nav', 'aria-label': '만화 넘기기' },
         button('comic-step', '‹ 이전', { value: '-1' }),
         h('span', { class: 'comic-count', 'aria-live': 'polite', 'aria-atomic': 'true' }),
