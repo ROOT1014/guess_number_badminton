@@ -291,6 +291,25 @@ export function mountGame(root, {
     lastPointer = event.detail > 0 ? { screen, x: event.clientX, y: event.clientY } : null;
 
     switch (action) {
+      case 'comic-open': {
+        const dialog = frame.querySelector('.comic-dialog');
+        dialog.classList.remove('is-zoomed');
+        const zoom = dialog.querySelector('[data-action="comic-zoom"]');
+        zoom.textContent = '더 크게';
+        zoom.setAttribute('aria-pressed', 'false');
+        dialog.showModal();
+        dialog.querySelector('.comic-scroll').scrollTo(0, 0);
+        break;
+      }
+      case 'comic-close':
+        frame.querySelector('.comic-dialog').close();
+        break;
+      case 'comic-zoom': {
+        const zoomed = frame.querySelector('.comic-dialog').classList.toggle('is-zoomed');
+        control.textContent = zoomed ? '화면에 맞추기' : '더 크게';
+        control.setAttribute('aria-pressed', String(zoomed));
+        break;
+      }
       case 'mode':
         view.mode = value;
         show('names');

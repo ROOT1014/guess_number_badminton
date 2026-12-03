@@ -80,10 +80,11 @@ async function layout(page, stage) {
       scroll: document.documentElement.scrollWidth,
       tiny: [...document.querySelectorAll('button:not(:disabled), summary')].filter(element => {
         const { width, height } = element.getBoundingClientRect();
+        if (element.closest('dialog:not([open])')) return false;
         return width < 44 || height < 44;
       }).map(element => element.textContent),
       wrapped: [...document.querySelectorAll('button, summary')].filter(element =>
-        getComputedStyle(element).whiteSpace !== 'nowrap' || element.scrollWidth > element.clientWidth
+        !element.closest('dialog:not([open])') && (getComputedStyle(element).whiteSpace !== 'nowrap' || element.scrollWidth > element.clientWidth)
       ).map(element => element.textContent),
       keypadFits: !keypad || Array.from(keypad.children, key => key.getBoundingClientRect().right)
         .every(right => right <= keypad.getBoundingClientRect().right + 0.5),
@@ -99,10 +100,24 @@ async function save(page, name) {
   if (screenshotDir) await page.screenshot({ path: join(screenshotDir, `${name}.png`), fullPage: true });
 }
 
+async function landscapeControlsFit(page, selector) {
+  const { width, height } = page.viewportSize();
+  if (width < 640 || width <= height) return;
+  const outside = await page.locator(selector).evaluateAll(elements => {
+    const { bottom: header } = document.querySelector('.topbar')?.getBoundingClientRect() ?? { bottom: 0 };
+    return elements.filter(element => {
+      const { top, bottom, left, right } = element.getBoundingClientRect();
+      return top < header - 1 || bottom > innerHeight + 1 || left < 0 || right > innerWidth;
+    }).map(element => element.textContent.trim());
+  });
+  assert.deepEqual(outside, [], `${width}×${height}: ${selector} must be visible without scrolling`);
+}
+
 async function pass(page, recipient) {
   await click(page, 'advance');
   await heading(page, new RegExp(`${recipient}에게 기기를 넘겨 주세요`));
   assert.equal(await page.locator('[data-secret], [data-keypad], [data-result]').count(), 0);
+  await landscapeControlsFit(page, '[data-action="handoff"]');
   await click(page, 'handoff');
 }
 
@@ -131,25 +146,40 @@ async function friend(page, suffix) {
     const modes = document.querySelector('.modes').getBoundingClientRect();
     return [[image.naturalWidth, image.naturalHeight], {
       artWidth: art.width, artHeight: art.height,
-      separate: matchMedia('(min-width: 46rem)').matches ? modes.right <= art.left : art.bottom <= modes.top,
+      separate: modes.right <= art.left || art.bottom <= modes.top,
     }];
   });
   assert.deepEqual(size, [1440, 960]);
   assert.ok(positions.separate && Math.abs(positions.artWidth / positions.artHeight - 1.5) < 0.01);
   await layout(page, 'home');
+  await landscapeControlsFit(page, '.mode-button, .rules summary');
   await save(page, `home-${suffix}`);
   await page.keyboard.press('Tab');
   assert.equal(await page.locator(':focus').getAttribute('data-value'), 'friend');
   assert.equal(await page.locator(':focus').evaluate(node => getComputedStyle(node).outlineWidth), '3px');
   const summary = page.locator('summary', { hasText: '규칙 보기' });
-  const examples = page.getByRole('table', { name: '판정 읽기' });
+  const examples = button(page, 'comic-open');
   assert.ok(await examples.isHidden());
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   assert.ok(await summary.evaluate(node => node === document.activeElement));
   await page.keyboard.press('Enter');
-  assert.deepEqual(await examples.getByRole('rowheader').allTextContents(), ['1인', '1네트', '아웃!']);
-  assert.ok(await examples.evaluate(node => node.scrollWidth <= node.closest('.rule-body').clientWidth));
+  const comic = examples.locator('img');
+  await comic.evaluate(image => image.decode());
+  assert.equal(await comic.evaluate(image => image.naturalWidth), 3344);
+  await examples.click();
+  const viewer = page.locator('.comic-dialog');
+  assert.ok(await viewer.evaluate(dialog => dialog.open && dialog.matches(':modal')));
+  await click(page, 'comic-zoom');
+  assert.equal(await button(page, 'comic-zoom').getAttribute('aria-pressed'), 'true');
+  assert.ok(await page.locator('.comic-scroll').evaluate(node => node.scrollWidth > node.clientWidth));
+  await page.keyboard.press('Escape');
+  assert.ok(await viewer.isHidden());
+  assert.equal(await page.locator(':focus').getAttribute('data-action'), 'comic-open');
+  await examples.click();
+  await click(page, 'comic-close');
+  assert.ok(await viewer.isHidden());
+  await summary.focus();
   await layout(page, 'rules');
   await save(page, `rules-${suffix}`);
   await page.keyboard.press('Space');
@@ -160,6 +190,7 @@ async function friend(page, suffix) {
   await page.keyboard.press('Enter');
   await heading(page, '선수 이름');
   await layout(page, 'names');
+  await landscapeControlsFit(page, '[data-names] button[type="submit"]');
   await page.keyboard.press('Tab');
   assert.equal(await page.locator(':focus').getAttribute('id'), 'name-one');
   await page.keyboard.type('A');
@@ -168,6 +199,7 @@ async function friend(page, suffix) {
   await page.keyboard.press('Enter');
   await heading(page, '비밀 숫자를 정해요');
   await layout(page, 'friend secret');
+  await landscapeControlsFit(page, '[data-keypad], [data-action="secret"]');
   await enter(page, '625', 'secret');
   await heading(page, /B에게 기기를 넘겨 주세요/);
   assert.equal(await page.locator('[role=status]').textContent(), '');
@@ -177,6 +209,7 @@ async function friend(page, suffix) {
   await heading(page, /A에게 기기를 넘겨 주세요/);
   await click(page, 'handoff');
   await layout(page, 'friend play');
+  await landscapeControlsFit(page, '[data-keypad], [data-action="guess"], .skills');
   assert.equal(await page.locator('[data-score] svg[data-technique]').count(), 4);
   for (const technique of ['footwork', 'smash']) {
     assert.equal(await button(page, technique).locator(`svg[data-technique="${technique}"][aria-hidden="true"]`).count(), 1);
@@ -202,6 +235,15 @@ async function friend(page, suffix) {
   await click(page, 'reveal');
   assert.equal(await page.locator('[data-secret]').textContent(), '625');
   await clickWithMotion(page, 'digit', '1', '.number-entry [data-slots] .slot', ['digit-fill']);
+  if (suffix === '640x360-light') {
+    const landscape = page.viewportSize();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await layout(page, 'rotate to portrait during a turn');
+    assert.equal(await page.locator('[data-slots]').textContent(), '1');
+    await page.setViewportSize(landscape);
+    await landscapeControlsFit(page, '[data-keypad], [data-action="guess"], .skills');
+    assert.equal(await page.locator('[data-slots]').textContent(), '1');
+  }
   await enter(page, '23');
   await heading(page, '1네트');
   await pass(page, 'B');
@@ -243,6 +285,7 @@ async function friend(page, suffix) {
   assert.deepEqual(await page.locator('[data-result] .slot').evaluateAll(nodes => nodes.map(node => node.className)),
     ['slot filled', 'slot filled', 'slot filled']);
   await layout(page, 'mixed judgment');
+  await landscapeControlsFit(page, '[data-action="advance"]');
   await pass(page, 'A');
   await click(page, 'smash');
   assert.equal(await page.getByRole('dialog').locator('h1 svg[data-technique="smash"]').count(), 1);
@@ -354,7 +397,8 @@ try {
   console.log(`Chrome ${browser.version()}`);
   await homePressFeedback();
   console.log('홈 버튼 · 포인터 누름 0.97배 · 키보드와 모션 감소는 색 반응');
-  const sizes = [[320, 640], [375, 667], [390, 844], [414, 896], [640, 360], [844, 390], [768, 1024], [1024, 768], [1280, 720]];
+  const sizes = [[320, 640], [375, 667], [390, 844], [414, 896], [640, 360], [768, 432], [844, 390],
+    [960, 540], [768, 1024], [1024, 768], [1280, 620], [1280, 720], [1366, 768], [1920, 1080]];
   for (const [width, height] of sizes) {
     const viewport = { width, height };
     for (const colorScheme of ['light', 'dark']) {

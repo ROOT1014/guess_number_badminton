@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { JSDOM } from 'jsdom';
 import * as ui from '../src/ui/controller.js';
-import { formatJudgment, judge } from '../src/game/rules.js';
 import { createMatch, applyAction } from '../src/game/state.js';
 
 function fixture(random = () => 0) {
@@ -51,23 +50,14 @@ function fixture(random = () => 0) {
   return { window, document, query, button, click, digits, names, ready, guess, pass, data, pending, callbacks, runTimer };
 }
 
-test('home rules summarize all three judgments with examples matching the game', () => {
+test('home rules contain the comic preview and accessible viewer instead of text rules', () => {
   const f = fixture();
   const rules = f.query('details.rules');
   assert.equal(rules.open, false);
   assert.equal(rules.querySelector('summary').textContent, '규칙 보기');
-  const secret = f.data('.rule-example-secret .rule-digits');
-  assert.equal(secret, '257');
-  const rows = [...rules.querySelectorAll('table tbody tr')];
-  assert.equal(rows.length, 3);
-  for (const row of rows) {
-    const guess = row.querySelector('.rule-digits').textContent;
-    assert.equal(row.querySelector('th[scope=row]').textContent, formatJudgment(judge(secret, guess)));
-  }
-  assert.deepEqual(rows.map(row => row.cells[0].textContent), ['1인', '1네트', '아웃!']);
-  assert.equal(rows[0].querySelector('.rule-digit--in').textContent, '2');
-  assert.equal(rows[1].querySelector('.rule-digit--net').textContent, '2');
-  assert.equal(rules.querySelectorAll('svg[data-technique]').length, 2);
+  assert.equal(rules.querySelector('table, .rule-body'), null);
+  assert.equal(f.button('comic-open').querySelector('img').getAttribute('width'), '3344');
+  assert.equal(f.query('dialog').getAttribute('aria-labelledby'), 'comic-title');
 });
 
 test('handoff removes secrets, the keypad and results from the DOM and resets reveal', () => {

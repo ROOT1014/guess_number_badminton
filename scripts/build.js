@@ -32,9 +32,11 @@ if (!template.includes(stylesheet) || !template.includes(moduleScript) || !css.i
 const embeddedCSS = css
   .replace(fontSource, `url("data:font/ttf;base64,${font.toString('base64')}")`)
   .replace(artSource, `url("data:image/webp;base64,${art.toString('base64')}")`);
+const comic = await readFile(new URL('src/assets/rules-comic.webp', project));
+const embeddedScript = compiled.outputFiles[0].text.replaceAll('./src/assets/rules-comic.webp', `data:image/webp;base64,${comic.toString('base64')}`);
 const html = template
   .replace(stylesheet, () => `<!--\n${license.trim()}\n-->\n  <style>\n${embeddedCSS}\n</style>`)
-  .replace(moduleScript, () => `<script>\n${compiled.outputFiles[0].text.replace(/<\/script/gi, '<\\/script')}</script>`);
+  .replace(moduleScript, () => `<script>\n${embeddedScript.replace(/<\/script/gi, '<\\/script')}</script>`);
 
 await mkdir(new URL('dist/', project), { recursive: true });
 await writeFile(new URL('dist/index.html', project), html);

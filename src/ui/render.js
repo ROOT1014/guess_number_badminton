@@ -1,4 +1,4 @@
-import { DIGITS, formatJudgment, judge } from '../game/rules.js';
+import { DIGITS, formatJudgment } from '../game/rules.js';
 import { visibleHistory } from '../game/state.js';
 
 export const FOOTWORK_NOTICE = '상대가 풋워크를 사용했어요! 공책에 적은 자리 단서는 지워요. 있는 숫자와 없는 숫자는 그대로예요.';
@@ -105,43 +105,19 @@ export function render(document, match, view) {
   }
 
   function rules() {
-    const secret = '257';
-    const examples = [
-      ['234', '2가 제자리에 있어요.'],
-      ['324', '2는 숫자만 맞아요.'],
-      ['134', '맞는 숫자가 없어요.'],
-    ];
-    const slots = (digits, answer = '') => h('span', { class: 'rule-digits' },
-      [...digits].map((digit, index) => {
-        const mark = digit === answer[index] ? ' rule-digit--in' : answer.includes(digit) ? ' rule-digit--net' : '';
-        return h('span', { class: `rule-digit${mark}` }, digit);
-      }));
-    const technique = (name, label, description) => h('div', null,
-      h('dt', null, techniqueIcon(name), label), h('dd', null, description));
+    const comic = () => h('img', {
+      src: './src/assets/rules-comic.webp', alt: '숫자 배드민턴 놀이 규칙 12컷 만화',
+      width: '3344', height: '1882', decoding: 'async',
+    });
+    const dialog = h('dialog', { class: 'comic-dialog', 'aria-labelledby': 'comic-title' },
+      h('div', { class: 'comic-toolbar' }, h('h2', { id: 'comic-title' }, '숫자 배드민턴 놀이 규칙'),
+        button('comic-zoom', '더 크게', { pressed: 'false' }),
+        button('comic-close', '닫기', { class: 'primary' })),
+      h('div', { class: 'comic-scroll', tabindex: '0', 'aria-label': '만화 확대 보기, 스크롤하여 읽기' }, comic()));
     return h('details', { class: 'rules' },
       h('summary', null, '규칙 보기'),
-      h('div', { class: 'rule-body' },
-        line('1~7에서 서로 다른 숫자 3개를 골라 비밀 숫자를 만들어요.', 'rule-start'),
-        h('div', { class: 'rule-section' },
-          h('div', { class: 'rule-heading' },
-            h('h2', { id: 'rule-judgment' }, '판정 읽기'),
-            h('p', { class: 'rule-example-secret', id: 'rule-secret-example' }, '비밀 숫자 예시', slots(secret))),
-          h('table', { class: 'rule-examples', 'aria-labelledby': 'rule-judgment', 'aria-describedby': 'rule-secret-example' },
-            h('thead', { class: 'sr-only' }, h('tr', null,
-              ['판정', '내 추리', '뜻'].map(label => h('th', { scope: 'col' }, label)))),
-            h('tbody', null, examples.map(([guess, reason]) => h('tr', null,
-              h('th', { scope: 'row' }, formatJudgment(judge(secret, guess))),
-              h('td', { class: 'rule-guess' }, slots(guess, secret)),
-              h('td', null, reason)))))),
-        h('div', { class: 'rule-section' },
-          h('div', { class: 'rule-heading' }, h('h2', null, '기술 쓰기'), line('한 판에 각각 2번')),
-          h('dl', { class: 'rule-techniques' },
-            technique('footwork', '풋워크', '추리 대신 내 숫자의 순서를 바꿔요.'),
-            technique('smash', '스매시', '이번에 두 번 추리해요. 둘 다 실패하면 다음 차례는 쉬어요.'))),
-        h('div', { class: 'rule-finish' },
-          line([h('span', null, h('mark', null, '3인'), '이면 그 판 승리'),
-            h('span', null, h('strong', null, '2판'), '을 먼저 이기면 최종 승리')], 'rule-winning'),
-          line('친구 대전은 한 기기를 번갈아 써요.'))));
+      button('comic-open', comic(), { class: 'comic-preview', label: '규칙 만화 확대해서 보기' }),
+      dialog);
   }
 
   function home() {
@@ -267,10 +243,12 @@ export function render(document, match, view) {
     const { smashStep } = match;
     const last = recentComputerGuess(match);
     return h('section', { class: 'play-panel', 'aria-labelledby': 'screen-title' },
-      title(smashStep ? [techniqueIcon('smash'), '스매시 ', h('span', { class: 'smash-count' }, `${smashStep}/2`)] : '상대 숫자를 맞혀요'),
-      last && h('p', { class: 'computer-judgment', 'data-computer-result': true },
-        '직전 컴퓨터 판정 ', h('strong', null, `${last.digits} · ${formatJudgment(last.judgment)}`)),
-      restNotice(), notice(), ownSecret(player),
+      h('div', { class: 'turn-heading' },
+        title(smashStep ? [techniqueIcon('smash'), '스매시 ', h('span', { class: 'smash-count' }, `${smashStep}/2`)] : '상대 숫자를 맞혀요'),
+        last && h('p', { class: 'computer-judgment', 'data-computer-result': true },
+          '직전 컴퓨터 판정 ', h('strong', null, `${last.digits} · ${formatJudgment(last.judgment)}`)),
+        restNotice(), notice()),
+      ownSecret(player),
       numbers('guess', smashStep ? '스매시 추리 확정' : '일반 추리 확정'),
       skills(player));
   }
