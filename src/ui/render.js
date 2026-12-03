@@ -3,6 +3,30 @@ import { visibleHistory } from '../game/state.js';
 
 export const FOOTWORK_NOTICE = '상대가 풋워크를 사용했어요! 공책에 적은 자리 단서는 지워요. 있는 숫자와 없는 숫자는 그대로예요.';
 
+// Crop rectangles on a 1000 × 563 reference grid for the original comic.
+const COMIC_CARDS = [
+  [3, 40, 496, 178], [502, 40, 495, 178],
+  [3, 221, 496, 165], [502, 221, 495, 165],
+  [3, 389, 496, 172], [501, 389, 496, 172],
+];
+
+export function showComicCard(dialog, index) {
+  if (!COMIC_CARDS[index]) return;
+  const [x, y, width, height] = COMIC_CARDS[index];
+  const card = dialog.querySelector('.comic-card');
+  const image = card.firstElementChild;
+  dialog.dataset.card = index;
+  card.style.setProperty('--card-ratio', width / height);
+  image.style.width = `${100000 / width}%`;
+  image.style.left = `${-100 * x / width}%`;
+  image.style.top = `${-100 * y / height}%`;
+  image.alt = `놀이 규칙 만화 ${index * 2 + 1}컷과 ${index * 2 + 2}컷`;
+  dialog.querySelector('.comic-count').textContent = `${index + 1} / ${COMIC_CARDS.length}`;
+  dialog.querySelector('[data-value="-1"]').setAttribute('aria-disabled', String(index === 0));
+  dialog.querySelector('[data-value="1"]').setAttribute('aria-disabled', String(index === COMIC_CARDS.length - 1));
+  dialog.querySelector('.comic-scroll').scrollTo?.(0, 0);
+}
+
 const TECHNIQUE_PATHS = {
   footwork: 'M3 9.5l2.6 1.6a2.6 2.6 0 0 0 3.6-1.1l1.1-2 5.3 5 4.4 1.2a2 2 0 0 1 1.5 1.9v.4A1.5 1.5 0 0 1 20 18H5a2 2 0 0 1-2-2V9.5Zm.4 5.5h17.5m-9.1-5.3-1.5 1.6m3.8.5-1.5 1.5',
   smash: 'M16.8 2.8c2.8-.3 4.7 1.7 4.4 4.5-.3 2.8-2.8 5.5-5.6 5.9-2.8.3-4.7-1.6-4.4-4.4.4-2.9 2.8-5.7 5.6-6Zm-4.5 9.3-5.2 5.2m0 0-1.4-1.4-3.4 3.5 1.4 1.4 3.4-3.5Zm6.6-10.8 4.1 4.1m.7-4.8-4.1 4.1',
@@ -105,18 +129,23 @@ export function render(document, match, view) {
   }
 
   function rules() {
-    const comic = () => h('img', {
-      src: './src/assets/rules-comic.webp', alt: '숫자 배드민턴 놀이 규칙 12컷 만화',
+    const comic = h('img', {
+      src: './src/assets/rules-comic.webp', alt: '',
       width: '3344', height: '1882', decoding: 'async',
     });
     const dialog = h('dialog', { class: 'comic-dialog', 'aria-labelledby': 'comic-title' },
       h('div', { class: 'comic-toolbar' }, h('h2', { id: 'comic-title' }, '숫자 배드민턴 놀이 규칙'),
         button('comic-zoom', '더 크게', { pressed: 'false' }),
         button('comic-close', '닫기', { class: 'primary' })),
-      h('div', { class: 'comic-scroll', tabindex: '0', 'aria-label': '만화 확대 보기, 스크롤하여 읽기' }, comic()));
-    return h('details', { class: 'rules' },
-      h('summary', null, '규칙 보기'),
-      button('comic-open', comic(), { class: 'comic-preview', label: '규칙 만화 확대해서 보기' }),
+      h('div', { class: 'comic-scroll', tabindex: '0', 'aria-label': '규칙 만화' },
+        h('div', { class: 'comic-card' }, comic)),
+      h('nav', { class: 'comic-nav', 'aria-label': '만화 넘기기' },
+        button('comic-step', '‹ 이전', { value: '-1' }),
+        h('span', { class: 'comic-count', 'aria-live': 'polite', 'aria-atomic': 'true' }),
+        button('comic-step', '다음 ›', { value: '1' })));
+    showComicCard(dialog, 0);
+    return h('div', { class: 'rules' },
+      button('comic-open', '규칙 보기', { class: 'comic-open' }),
       dialog);
   }
 

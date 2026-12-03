@@ -50,14 +50,23 @@ function fixture(random = () => 0) {
   return { window, document, query, button, click, digits, names, ready, guess, pass, data, pending, callbacks, runTimer };
 }
 
-test('home rules contain the comic preview and accessible viewer instead of text rules', () => {
+test('home rules open a six-card comic viewer instead of text rules', () => {
   const f = fixture();
-  const rules = f.query('details.rules');
-  assert.equal(rules.open, false);
-  assert.equal(rules.querySelector('summary').textContent, '규칙 보기');
+  const rules = f.query('.rules');
+  assert.equal(f.query('dialog').open, false);
+  assert.equal(f.button('comic-open').textContent, '규칙 보기');
   assert.equal(rules.querySelector('table, .rule-body'), null);
-  assert.equal(f.button('comic-open').querySelector('img').getAttribute('width'), '3344');
+  assert.equal(f.query('dialog img').getAttribute('width'), '3344');
   assert.equal(f.query('dialog').getAttribute('aria-labelledby'), 'comic-title');
+  for (let card = 1; card <= 6; card++) {
+    assert.equal(f.data('.comic-count'), `${card} / 6`);
+    assert.equal(f.query('dialog img').alt, `놀이 규칙 만화 ${card * 2 - 1}컷과 ${card * 2}컷`);
+    f.click('comic-step', '1');
+  }
+  assert.equal(f.data('.comic-count'), '6 / 6');
+  assert.equal(f.button('comic-step', '1').getAttribute('aria-disabled'), 'true');
+  f.click('comic-step', '-1');
+  assert.equal(f.data('.comic-count'), '5 / 6');
 });
 
 test('handoff removes secrets, the keypad and results from the DOM and resets reveal', () => {

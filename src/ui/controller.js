@@ -1,7 +1,7 @@
 import { ALL_NUMBERS, formatJudgment, pick, swapPositions } from '../game/rules.js';
 import { applyAction, computerView, createMatch } from '../game/state.js';
 import { chooseComputerAction, EmptyCandidatesError } from '../game/computer.js';
-import { FOOTWORK_NOTICE, render, restMessage, updateNumberEntry } from './render.js';
+import { FOOTWORK_NOTICE, render, restMessage, showComicCard, updateNumberEntry } from './render.js';
 
 const LIMIT = 8;
 const REPEAT_TAP_RADIUS = 4;
@@ -298,14 +298,21 @@ export function mountGame(root, {
         zoom.textContent = '더 크게';
         zoom.setAttribute('aria-pressed', 'false');
         dialog.showModal();
-        dialog.querySelector('.comic-scroll').scrollTo(0, 0);
+        showComicCard(dialog, 0);
+        break;
+      }
+      case 'comic-step': {
+        const dialog = control.closest('dialog');
+        showComicCard(dialog, Number(dialog.dataset.card) + Number(value));
         break;
       }
       case 'comic-close':
         frame.querySelector('.comic-dialog').close();
         break;
       case 'comic-zoom': {
-        const zoomed = frame.querySelector('.comic-dialog').classList.toggle('is-zoomed');
+        const dialog = control.closest('dialog');
+        const zoomed = dialog.classList.toggle('is-zoomed');
+        dialog.querySelector('.comic-scroll').scrollTo(0, 0);
         control.textContent = zoomed ? '화면에 맞추기' : '더 크게';
         control.setAttribute('aria-pressed', String(zoomed));
         break;
@@ -383,6 +390,15 @@ export function mountGame(root, {
   });
 
   root.addEventListener('keydown', event => {
+    const comic = event.target.closest('.comic-dialog[open]');
+    if (comic && !event.altKey && !event.ctrlKey && !event.metaKey &&
+        ['ArrowLeft', 'ArrowRight'].includes(event.key) &&
+        !(comic.classList.contains('is-zoomed') && event.target.matches('.comic-scroll'))) {
+      event.preventDefault();
+      const step = event.key === 'ArrowLeft' ? -1 : 1;
+      showComicCard(comic, Number(comic.dataset.card) + step);
+      return;
+    }
     if (!view.overlay) return;
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -399,6 +415,25 @@ export function mountGame(root, {
         event.preventDefault();
         first.focus();
       }
+    }
+  });
+
+  let swipe;
+  root.addEventListener('pointerdown', event => {
+    const dialog = event.target.closest('.comic-scroll')?.closest('dialog');
+    if (event.pointerType === 'touch' && event.isPrimary && dialog && !dialog.classList.contains('is-zoomed')) {
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, dialog };
+    }
+  });
+  root.addEventListener('pointercancel', () => { swipe = null; });
+  root.addEventListener('pointerup', event => {
+    if (!swipe || swipe.id !== event.pointerId) return;
+    const { x, y, dialog } = swipe;
+    swipe = null;
+    const dx = event.clientX - x;
+    const dy = event.clientY - y;
+    if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+      showComicCard(dialog, Number(dialog.dataset.card) + (dx < 0 ? 1 : -1));
     }
   });
 
