@@ -157,20 +157,25 @@ async function friend(page, suffix) {
   await page.keyboard.press('Tab');
   assert.equal(await page.locator(':focus').getAttribute('data-value'), 'friend');
   assert.equal(await page.locator(':focus').evaluate(node => getComputedStyle(node).outlineWidth), '3px');
-  const rules = button(page, 'comic-open');
+  const rules = page.locator('.rules summary');
   const viewer = page.locator('.comic-dialog');
   assert.ok(await viewer.isHidden());
   await page.keyboard.press('Tab');
   await page.keyboard.press('Tab');
   assert.ok(await rules.evaluate(node => node === document.activeElement));
   await page.keyboard.press('Enter');
+  const inline = page.locator('.comic-inline');
+  assert.ok(await inline.isVisible());
+  await click(page, 'comic-step', '1');
+  assert.equal(await inline.locator('.comic-count').textContent(), '2 / 6');
+  await click(page, 'comic-open');
   const comic = viewer.locator('img');
   await comic.evaluate(image => image.decode());
   assert.equal(await comic.evaluate(image => image.naturalWidth), 3344);
   assert.ok(await viewer.evaluate(dialog => dialog.open && dialog.matches(':modal')));
   const count = viewer.locator('.comic-count');
-  assert.equal(await count.textContent(), '1 / 6');
-  for (let index = 2; index <= 6; index++) {
+  assert.equal(await count.textContent(), '2 / 6');
+  for (let index = 3; index <= 6; index++) {
     await page.keyboard.press('ArrowRight');
     assert.equal(await count.textContent(), `${index} / 6`);
   }
@@ -183,11 +188,15 @@ async function friend(page, suffix) {
   assert.ok(await page.locator('.comic-scroll').evaluate(node => node.scrollWidth > node.clientWidth));
   await page.keyboard.press('Escape');
   assert.ok(await viewer.isHidden());
+  await inline.locator('.comic-count').waitFor();
+  assert.equal(await inline.locator('.comic-count').textContent(), '5 / 6');
   assert.equal(await page.locator(':focus').getAttribute('data-action'), 'comic-open');
-  await rules.click();
-  assert.equal(await count.textContent(), '1 / 6');
+  await click(page, 'comic-open');
+  assert.equal(await count.textContent(), '5 / 6');
   await click(page, 'comic-close');
   assert.ok(await viewer.isHidden());
+  await rules.click();
+  assert.ok(await inline.isHidden());
   await rules.focus();
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Shift+Tab');

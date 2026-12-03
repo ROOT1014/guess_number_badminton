@@ -293,17 +293,17 @@ export function mountGame(root, {
     switch (action) {
       case 'comic-open': {
         const dialog = frame.querySelector('.comic-dialog');
+        dialog.append(frame.querySelector('.comic-reader'));
         dialog.classList.remove('is-zoomed');
         const zoom = dialog.querySelector('[data-action="comic-zoom"]');
         zoom.textContent = '더 크게';
         zoom.setAttribute('aria-pressed', 'false');
         dialog.showModal();
-        showComicCard(dialog, 0);
         break;
       }
       case 'comic-step': {
-        const dialog = control.closest('dialog');
-        showComicCard(dialog, Number(dialog.dataset.card) + Number(value));
+        const reader = control.closest('.comic-reader');
+        showComicCard(reader, Number(reader.dataset.card) + Number(value));
         break;
       }
       case 'comic-close':
@@ -390,10 +390,11 @@ export function mountGame(root, {
   });
 
   root.addEventListener('keydown', event => {
-    const comic = event.target.closest('.comic-dialog[open]');
+    const dialog = event.target.closest('.comic-dialog[open]');
+    const comic = dialog ? dialog.querySelector('.comic-reader') : event.target.closest('.comic-reader');
     if (comic && !event.altKey && !event.ctrlKey && !event.metaKey &&
         ['ArrowLeft', 'ArrowRight'].includes(event.key) &&
-        !(comic.classList.contains('is-zoomed') && event.target.matches('.comic-scroll'))) {
+        !(dialog?.classList.contains('is-zoomed') && event.target.matches('.comic-scroll'))) {
       event.preventDefault();
       const step = event.key === 'ArrowLeft' ? -1 : 1;
       showComicCard(comic, Number(comic.dataset.card) + step);
@@ -418,22 +419,34 @@ export function mountGame(root, {
     }
   });
 
+  root.addEventListener('close', event => {
+    if (!event.target.matches('.comic-dialog') || event.target.open) return;
+    const reader = event.target.querySelector('.comic-reader');
+    if (reader) frame.querySelector('.comic-enlarge').before(reader);
+  }, true);
+
+  root.addEventListener('toggle', event => {
+    if (event.target.matches('details.rules') && event.target.open) {
+      event.target.querySelector('.comic-inline').scrollIntoView?.({ block: 'nearest' });
+    }
+  }, true);
+
   let swipe;
   root.addEventListener('pointerdown', event => {
-    const dialog = event.target.closest('.comic-scroll')?.closest('dialog');
-    if (event.pointerType === 'touch' && event.isPrimary && dialog && !dialog.classList.contains('is-zoomed')) {
-      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, dialog };
+    const reader = event.target.closest('.comic-scroll')?.closest('.comic-reader');
+    if (event.pointerType === 'touch' && event.isPrimary && reader && !reader.closest('.is-zoomed')) {
+      swipe = { id: event.pointerId, x: event.clientX, y: event.clientY, reader };
     }
   });
   root.addEventListener('pointercancel', () => { swipe = null; });
   root.addEventListener('pointerup', event => {
     if (!swipe || swipe.id !== event.pointerId) return;
-    const { x, y, dialog } = swipe;
+    const { x, y, reader } = swipe;
     swipe = null;
     const dx = event.clientX - x;
     const dy = event.clientY - y;
     if (Math.abs(dx) >= 40 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-      showComicCard(dialog, Number(dialog.dataset.card) + (dx < 0 ? 1 : -1));
+      showComicCard(reader, Number(reader.dataset.card) + (dx < 0 ? 1 : -1));
     }
   });
 

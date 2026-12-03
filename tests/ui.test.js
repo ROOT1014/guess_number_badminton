@@ -54,13 +54,14 @@ test('home rules open a six-card comic viewer instead of text rules', () => {
   const f = fixture();
   const rules = f.query('.rules');
   assert.equal(f.query('dialog').open, false);
-  assert.equal(f.button('comic-open').textContent, '규칙 보기');
+  assert.equal(rules.querySelector('summary').textContent, '규칙 보기');
+  assert.equal(f.button('comic-open').textContent, '확대하기');
   assert.equal(rules.querySelector('table, .rule-body'), null);
-  assert.equal(f.query('dialog img').getAttribute('width'), '3344');
+  assert.equal(f.query('.comic-inline img').getAttribute('width'), '3344');
   assert.equal(f.query('dialog').getAttribute('aria-labelledby'), 'comic-title');
   for (let card = 1; card <= 6; card++) {
     assert.equal(f.data('.comic-count'), `${card} / 6`);
-    assert.equal(f.query('dialog img').alt, `놀이 규칙 만화 ${card * 2 - 1}컷과 ${card * 2}컷`);
+    assert.equal(f.query('.comic-inline img').alt, `놀이 규칙 만화 ${card * 2 - 1}컷과 ${card * 2}컷`);
     f.click('comic-step', '1');
   }
   assert.equal(f.data('.comic-count'), '6 / 6');

@@ -368,7 +368,9 @@ p { text-wrap: pretty; }
   width: 100%;
   border: 0;
   background: transparent;
+  list-style: none;
 }
+.comic-open::-webkit-details-marker { display: none; }
 .comic-open::after {
   content: "";
   width: 8px;
@@ -376,9 +378,14 @@ p { text-wrap: pretty; }
   margin-inline-end: var(--space-1);
   border: solid currentColor;
   border-width: 0 1.5px 1.5px 0;
-  transform: rotate(-45deg);
+  transform: rotate(45deg);
 }
+.rules[open] .comic-open::after { transform: rotate(225deg); }
 .comic-open:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.comic-inline { background: var(--glass-soft); border-radius: var(--radius-control); text-align: center; }
+.comic-inline .comic-scroll { container-type: normal; }
+.comic-inline .comic-card { width: min(100%, 880px); }
+.comic-enlarge { margin: 0 8px 8px; }
 body:has(.comic-dialog[open]) { overflow: hidden; }
 .comic-dialog {
   width: calc(100vw - 24px); height: calc(100dvh - 24px);
@@ -387,6 +394,7 @@ body:has(.comic-dialog[open]) { overflow: hidden; }
   background: var(--paper); color: var(--ink);
 }
 .comic-dialog[open] { display: flex; flex-direction: column; }
+.comic-reader { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .comic-dialog::backdrop { background: rgb(0 0 0 / 70%); }
 .comic-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--edge); }
 .comic-toolbar h2 { flex: 1 1 12rem; font-size: 1rem; }
