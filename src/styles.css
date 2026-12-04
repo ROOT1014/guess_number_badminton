@@ -639,6 +639,11 @@ button.slot:not(:disabled):active {
 .rows { padding: 0; list-style: none; }
 .history-row { padding-block: var(--space-2); border-bottom: 1px solid var(--edge); }
 .history-row:last-child { border-bottom: 0; padding-bottom: 1px; }
+.history-row[data-own-guess] {
+  padding: var(--space-2);
+  border-radius: 6px;
+  background: color-mix(in oklch, var(--green) 9%, transparent);
+}
 .guess-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--space-2); align-items: baseline; }
 .guess-name { min-width: 0; overflow-wrap: anywhere; font-size: 0.9375rem; }
 .guess-digits { font-size: 1.25rem; font-weight: 850; line-height: 1.1; letter-spacing: 0.07em; }

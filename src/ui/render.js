@@ -324,7 +324,10 @@ export function render(document, match, view) {
             return h('li', { class: 'history-footwork', 'data-footwork': true },
               techniqueIcon('footwork'), `${subject(match, entry.actor)} 풋워크를 사용했어요.`);
           }
-          return h('li', { class: 'history-row', 'data-guess': true, 'data-invalid': entry.invalid },
+          return h('li', {
+            class: 'history-row', 'data-guess': true, 'data-invalid': entry.invalid,
+            'data-own-guess': match.mode === 'computer' && !match.players[entry.actor].computer,
+          },
             h('div', { class: 'guess-row' },
               h('span', { class: 'guess-name' }, entry.smash && [techniqueIcon('smash'), h('span', { class: 'sr-only' }, '스매시 ')], name),
               h('strong', { class: 'guess-digits' }, entry.digits),
