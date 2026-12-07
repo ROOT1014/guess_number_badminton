@@ -3,33 +3,6 @@ import { visibleHistory } from '../game/state.js';
 
 export const FOOTWORK_NOTICE = '상대가 풋워크를 사용했어요! 공책에 적은 자리 단서는 지워요. 있는 숫자와 없는 숫자는 그대로예요.';
 
-// Crop rectangles on a 1000 × 563 reference grid for the original comic.
-const COMIC_CARDS = [
-  [3, 40, 496, 178], [502, 40, 495, 178],
-  [3, 221, 496, 165], [502, 221, 495, 165],
-  [3, 389, 496, 172], [501, 389, 496, 172],
-];
-
-export function showComicCard(reader, index) {
-  if (!COMIC_CARDS[index]) return;
-  const [x, y, width, height] = COMIC_CARDS[index];
-  const card = reader.querySelector('.comic-card');
-  const crop = card.firstElementChild;
-  const image = crop.firstElementChild;
-  reader.dataset.card = index;
-  // Preserve the source proportions while fitting every crop in the same card.
-  const ratio = (width * 3344 / 1000) / (height * 1882 / 563);
-  crop.style.setProperty('--crop-ratio', ratio);
-  image.style.width = `${100000 / width}%`;
-  image.style.left = `${-100 * x / width}%`;
-  image.style.top = `${-100 * y / height}%`;
-  image.alt = `놀이 규칙 만화 ${index * 2 + 1}컷과 ${index * 2 + 2}컷`;
-  reader.querySelector('.comic-count').textContent = `${index + 1} / ${COMIC_CARDS.length}`;
-  reader.querySelector('[data-value="-1"]').setAttribute('aria-disabled', String(index === 0));
-  reader.querySelector('[data-value="1"]').setAttribute('aria-disabled', String(index === COMIC_CARDS.length - 1));
-  reader.querySelector('.comic-scroll').scrollTo?.(0, 0);
-}
-
 const TECHNIQUE_PATHS = {
   footwork: 'M3 9.5l2.6 1.6a2.6 2.6 0 0 0 3.6-1.1l1.1-2 5.3 5 4.4 1.2a2 2 0 0 1 1.5 1.9v.4A1.5 1.5 0 0 1 20 18H5a2 2 0 0 1-2-2V9.5Zm.4 5.5h17.5m-9.1-5.3-1.5 1.6m3.8.5-1.5 1.5',
   smash: 'M16.8 2.8c2.8-.3 4.7 1.7 4.4 4.5-.3 2.8-2.8 5.5-5.6 5.9-2.8.3-4.7-1.6-4.4-4.4.4-2.9 2.8-5.7 5.6-6Zm-4.5 9.3-5.2 5.2m0 0-1.4-1.4-3.4 3.5 1.4 1.4 3.4-3.5Zm6.6-10.8 4.1 4.1m.7-4.8-4.1 4.1',
@@ -132,27 +105,22 @@ export function render(document, match, view) {
   }
 
   function rules() {
-    const comic = h('img', {
-      src: './src/assets/rules-comic.webp', alt: '',
-      width: '3344', height: '1882', decoding: 'async',
+    const image = h('img', {
+      src: './src/assets/rules-infographic.png',
+      alt: '숫자 배드민턴 놀이 규칙. 1~7 중 서로 다른 숫자 3개를 정하고 번갈아 추리해요. 인은 숫자와 자리 일치, 네트는 숫자만 일치, 아웃은 맞는 숫자가 없어요. 풋워크는 내 숫자 순서를 바꾸고 차례를 마쳐요. 스매시는 연속 2회 추리하며 모두 실패하면 다음 내 차례를 쉬어요. 두 기술은 한 판에 각각 2회씩 사용해요. 3인이면 한 판 승리, 먼저 2승이면 최종 승리예요.',
+      width: '2400', height: '1800', decoding: 'async',
     });
-    const reader = h('div', { class: 'comic-reader' },
-      h('div', { class: 'comic-scroll', tabindex: '0', 'aria-label': '규칙 만화' },
-        h('div', { class: 'comic-card' }, h('div', { class: 'comic-crop' }, comic))),
-      h('nav', { class: 'comic-nav', 'aria-label': '만화 넘기기' },
-        button('comic-step', '‹ 이전', { value: '-1' }),
-        h('span', { class: 'comic-count', 'aria-live': 'polite', 'aria-atomic': 'true' }),
-        button('comic-step', '다음 ›', { value: '1' })));
-    showComicCard(reader, 0);
-    const dialog = h('dialog', { class: 'comic-dialog', 'aria-labelledby': 'comic-title' },
-      h('div', { class: 'comic-toolbar' }, h('h2', { id: 'comic-title' }, '숫자 배드민턴 놀이 규칙'),
-        button('comic-zoom', '더 크게', { pressed: 'false' }),
-        button('comic-close', '닫기', { class: 'primary' })));
+    const reader = h('div', { class: 'rules-reader' },
+      h('div', { class: 'rules-scroll', tabindex: '0', 'aria-label': '규칙 인포그래픽' }, image));
+    const dialog = h('dialog', { class: 'rules-dialog', 'aria-labelledby': 'rules-title' },
+      h('div', { class: 'rules-toolbar' }, h('h2', { id: 'rules-title' }, '숫자 배드민턴 놀이 규칙'),
+        button('rules-zoom', '더 크게', { pressed: 'false' }),
+        button('rules-close', '닫기', { class: 'primary' })));
     return h('details', { class: 'rules' },
-      h('summary', { class: 'comic-open' }, '규칙 보기'),
-      h('div', { class: 'comic-inline' },
+      h('summary', { class: 'rules-open' }, '규칙 보기'),
+      h('div', { class: 'rules-inline' },
         reader,
-        button('comic-open', '확대하기', { class: 'comic-enlarge' })),
+        button('rules-open', '확대하기', { class: 'rules-enlarge' })),
       dialog);
   }
 
@@ -285,7 +253,7 @@ export function render(document, match, view) {
           '직전 컴퓨터 판정 ', h('strong', null, `${last.digits} · ${formatJudgment(last.judgment)}`)),
         restNotice(), notice()),
       ownSecret(player),
-      numbers('guess', smashStep ? '스매시 추리 확정' : '일반 추리 확정'),
+      numbers('guess', smashStep ? '스매시 추리 확정' : '공격!'),
       skills(player));
   }
 
@@ -331,7 +299,11 @@ export function render(document, match, view) {
             h('div', { class: 'guess-row' },
               h('span', { class: 'guess-name' }, entry.smash && [techniqueIcon('smash'), h('span', { class: 'sr-only' }, '스매시 ')], name),
               h('strong', { class: 'guess-digits' }, entry.digits),
-              h('strong', { class: 'guess-result' }, formatJudgment(entry.judgment))),
+              h('strong', { class: 'guess-result' },
+                formatJudgment(entry.judgment).split(' ').flatMap((text, index) => [
+                  index ? ' ' : null,
+                  text.endsWith('인') ? h('span', { class: 'history-in' }, text) : text,
+                ]))),
             entry.invalid && line(`자리 무효 · 있는 숫자 ${entry.total}개`, 'invalid-note'));
         })),
       !rows.length && line('아직 기록이 없어요.', 'empty-history'));

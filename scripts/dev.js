@@ -5,8 +5,8 @@ const project = new URL('../', import.meta.url);
 const address = '127.0.0.1';
 const port = 5173;
 const contentTypes = { html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8',
-  css: 'text/css; charset=utf-8', ttf: 'font/ttf', webp: 'image/webp' };
-const assetRoutes = new Set(['/src/fonts/suit-variable.ttf', '/src/assets/badminton-rally.webp', '/src/assets/rules-comic.webp']);
+  css: 'text/css; charset=utf-8', ttf: 'font/ttf', webp: 'image/webp', png: 'image/png' };
+const assetRoutes = new Set(['/src/fonts/suit-variable.ttf', '/src/assets/badminton-rally.webp', '/src/assets/rules-infographic.png']);
 
 createServer(async (request, response) => {
   const path = new URL(request.url, `http://${address}`).pathname;
