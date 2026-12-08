@@ -1,6 +1,7 @@
 import { ALL_NUMBERS, formatJudgment, pick, swapPositions } from '../game/rules.js';
 import { applyAction, computerView, createMatch } from '../game/state.js';
 import { chooseComputerAction, EmptyCandidatesError } from '../game/computer.js';
+import { DEFAULT_DIFFICULTY } from '../game/difficulty.js';
 import { FOOTWORK_NOTICE, render, restMessage, updateNumberEntry } from './render.js';
 
 const LIMIT = 8;
@@ -11,7 +12,7 @@ function limitName(value) {
 }
 
 function readNames(form, mode) {
-  const values = [...form.querySelectorAll('input')].map(field => limitName(field.value.trim()));
+  const values = [...form.querySelectorAll('input[data-name]')].map(field => limitName(field.value.trim()));
   if (mode === 'computer') return [values[0] === '컴퓨터' ? '컴퓨터 (나)' : values[0] || '나', '컴퓨터'];
   const [first, second] = [values[0] || '선수 1', values[1] || '선수 2'];
   return first === second ? [`${first} (1)`, `${second} (2)`] : [first, second];
@@ -435,7 +436,8 @@ export function mountGame(root, {
     const names = readNames(event.target, view.mode);
     const first = Math.floor(random() * 2);
     const computerSecret = view.mode === 'computer' ? pick(ALL_NUMBERS, random) : undefined;
-    match = createMatch({ mode: view.mode, names, first, computerSecret });
+    const difficulty = event.target.querySelector('input[name="difficulty"]:checked')?.value ?? DEFAULT_DIFFICULTY;
+    match = createMatch({ mode: view.mode, names, first, computerSecret, difficulty });
     resetInput();
     show('setup');
   });

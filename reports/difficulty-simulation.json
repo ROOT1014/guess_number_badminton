@@ -1,0 +1,198 @@
+{
+  "baseline": "c4662deeb14a737c4cb561e1d3e5fd9c5b780f55",
+  "roundsPerPolicyPerExperiment": 10000,
+  "seed": 20261208,
+  "opponent": "frozen legacy",
+  "notes": "Independent RNG streams per player/round. Paired secrets, alternating first. Pure guessing has no skills. Full-match attack counts include winners only; losses are censored.",
+  "guessing": {
+    "legacy": {
+      "count": 10000,
+      "mean": 4.1214,
+      "median": 4,
+      "distribution": {
+        "1": 69,
+        "2": 354,
+        "3": 1733,
+        "4": 4415,
+        "5": 3022,
+        "6": 381,
+        "7": 26
+      },
+      "logical": 41214,
+      "random": 0,
+      "fallback": 0,
+      "logicalRatio": 1
+    },
+    "hard": {
+      "count": 10000,
+      "mean": 4.4202,
+      "median": 4,
+      "distribution": {
+        "1": 49,
+        "2": 278,
+        "3": 1444,
+        "4": 3680,
+        "5": 3142,
+        "6": 1079,
+        "7": 272,
+        "8": 49,
+        "9": 6,
+        "11": 1
+      },
+      "logical": 37362,
+      "random": 6840,
+      "fallback": 1996,
+      "logicalRatio": 0.845255870775078
+    },
+    "medium": {
+      "count": 10000,
+      "mean": 4.6409,
+      "median": 5,
+      "distribution": {
+        "1": 49,
+        "2": 231,
+        "3": 1232,
+        "4": 3267,
+        "5": 3160,
+        "6": 1374,
+        "7": 490,
+        "8": 144,
+        "9": 34,
+        "10": 14,
+        "11": 2,
+        "13": 2,
+        "14": 1
+      },
+      "logical": 35499,
+      "random": 10910,
+      "fallback": 3000,
+      "logicalRatio": 0.7649162877890064
+    },
+    "easy": {
+      "count": 10000,
+      "mean": 4.9302,
+      "median": 5,
+      "distribution": {
+        "1": 49,
+        "2": 197,
+        "3": 1046,
+        "4": 2826,
+        "5": 2995,
+        "6": 1640,
+        "7": 721,
+        "8": 315,
+        "9": 128,
+        "10": 52,
+        "11": 17,
+        "12": 8,
+        "13": 4,
+        "14": 2
+      },
+      "logical": 33569,
+      "random": 15733,
+      "fallback": 4001,
+      "logicalRatio": 0.6808851567887713
+    }
+  },
+  "matches": {
+    "legacy": {
+      "wins": 5009,
+      "winRate": 0.5009,
+      "winningAttacks": {
+        "count": 5009,
+        "mean": 3.864643641445398,
+        "median": 4,
+        "distribution": {
+          "1": 68,
+          "2": 333,
+          "3": 1317,
+          "4": 1993,
+          "5": 1104,
+          "6": 179,
+          "7": 13,
+          "8": 2
+        }
+      },
+      "meanFootwork": 0.1463,
+      "meanSmash": 0.2936,
+      "logical": 33401,
+      "random": 0,
+      "fallback": 0,
+      "errors": 0
+    },
+    "hard": {
+      "wins": 4044,
+      "winRate": 0.4044,
+      "winningAttacks": {
+        "count": 4044,
+        "mean": 3.891444114737883,
+        "median": 4,
+        "distribution": {
+          "1": 50,
+          "2": 280,
+          "3": 1053,
+          "4": 1548,
+          "5": 923,
+          "6": 170,
+          "7": 19,
+          "8": 1
+        }
+      },
+      "meanFootwork": 0.1305,
+      "meanSmash": 0.2317,
+      "logical": 29005,
+      "random": 4716,
+      "fallback": 1990,
+      "errors": 0
+    },
+    "medium": {
+      "wins": 3471,
+      "winRate": 0.3471,
+      "winningAttacks": {
+        "count": 3471,
+        "mean": 3.8798617113223854,
+        "median": 4,
+        "distribution": {
+          "1": 50,
+          "2": 238,
+          "3": 889,
+          "4": 1380,
+          "5": 750,
+          "6": 144,
+          "7": 20
+        }
+      },
+      "meanFootwork": 0.1075,
+      "meanSmash": 0.1794,
+      "logical": 26735,
+      "random": 7060,
+      "fallback": 2982,
+      "errors": 0
+    },
+    "easy": {
+      "wins": 2840,
+      "winRate": 0.284,
+      "winningAttacks": {
+        "count": 2840,
+        "mean": 3.830281690140845,
+        "median": 4,
+        "distribution": {
+          "1": 52,
+          "2": 202,
+          "3": 746,
+          "4": 1165,
+          "5": 550,
+          "6": 103,
+          "7": 20,
+          "8": 2
+        }
+      },
+      "meanFootwork": 0.072,
+      "meanSmash": 0.121,
+      "logical": 24308,
+      "random": 9388,
+      "fallback": 3986,
+      "errors": 0
+    }
+  }
+}

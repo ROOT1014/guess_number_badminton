@@ -22,7 +22,7 @@ test('filters candidates by both counts and expands all permutations after footw
   assert.deepEqual(new Set(expanded), new Set(['256', '265', '526', '562', '625', '652']));
 });
 
-test('one candidate takes priority, two to three take smash priority, and rest preempts both', () => {
+test('one candidate skips skills, two to three can take smash priority, and rest preempts both', () => {
   assert.equal(decide(['123'], 0).type, 'guess');
   assert.equal(decide(['123', '234'], 0).type, 'start-smash');
   assert.equal(decide(['123', '234', '345'], 0).type, 'start-smash');
@@ -30,11 +30,11 @@ test('one candidate takes priority, two to three take smash priority, and rest p
   assert.equal(decide(['123', '234'], 0, { footwork: 0, smash: 0 }).type, 'guess');
 });
 
-test('footwork uses a strict 70 percent threshold and all five alternative orders', () => {
+test('default footwork uses a strict 45 percent threshold and all five alternative orders', () => {
   const candidates = ['123', '234', '345', '456'];
-  assert.equal(decide(candidates, 0.699, {}).type, 'footwork');
-  assert.equal(decide(candidates, 0.7, {}).type, 'guess');
-  assert.equal(decide(candidates, 0.999, {}).digits, '456');
+  assert.equal(decide(candidates, 0.449, {}).type, 'footwork');
+  assert.equal(decide(candidates, 0.45, {}).type, 'guess');
+  assert.equal(decide(candidates, 0.999, {}).digits, '765');
   const changed = new Set();
   for (const roll of [0, 0.2, 0.4, 0.6, 0.8]) {
     const values = [0, roll];
@@ -49,7 +49,7 @@ test('AI receives only allowed information and footwork ignores results about it
   let state = match();
   state = applyAction(state, { type: 'guess', actor: 0, digits: '627' });
   const view = computerView(state, 1);
-  assert.deepEqual(Object.keys(view).sort(), ['candidates', 'footwork', 'lastHit', 'resting', 'secret', 'smash', 'smashStep']);
+  assert.deepEqual(Object.keys(view).sort(), ['candidates', 'difficulty', 'footwork', 'lastHit', 'resting', 'secret', 'smash', 'smashStep', 'tried']);
   assert.equal(view.secret, '625');
   assert.equal(view.lastHit.ins, 2);
   const { candidates: original, ...details } = view;

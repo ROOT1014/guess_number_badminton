@@ -31,7 +31,7 @@ function fixture(random = () => 0) {
   const digits = value => [...value].forEach(digit => click('digit', digit));
   const names = (mode, values = []) => {
     click('mode', mode);
-    document.querySelectorAll('input').forEach((input, index) => { input.value = values[index] ?? ''; });
+    document.querySelectorAll('input[data-name]').forEach((input, index) => { input.value = values[index] ?? ''; });
     query('form').dispatchEvent(new window.Event('submit', { bubbles: true, cancelable: true }));
   };
   const ready = (a = '625', b = '347') => {
@@ -59,7 +59,38 @@ test('home rules show a single infographic and an accessible viewer', () => {
   assert.equal(f.query('.rules-inline img').getAttribute('height'), '1800');
   assert.equal(f.query('.rules').querySelectorAll('img').length, 1);
   assert.equal(f.query('dialog').getAttribute('aria-labelledby'), 'rules-title');
+  assert.match(f.data('.rules-reader'), /쉬움 컴퓨터.*각각 1회.*내 기술.*각각 2회/);
 });
+
+test('computer selection offers three difficulties with medium default; friend offers none', () => {
+  const f = fixture();
+  f.click('mode', 'computer');
+  assert.equal(f.document.querySelectorAll('input[name=difficulty]').length, 3);
+  assert.equal(f.query('input[name=difficulty]:checked').value, 'medium');
+  assert.match(f.data('fieldset'), /쉬움.*부담 없이 도전해요.*보통.*추리 실력을 키워요.*어려움.*뛰어난 컴퓨터와 겨뤄요/s);
+  assert.doesNotMatch(f.data('fieldset'), /%|60|70|80/);
+  const friend = fixture();
+  friend.names('friend');
+  assert.equal(friend.query('[data-difficulty], input[name=difficulty]'), null);
+});
+
+for (const [difficulty, label, uses] of [['easy', '쉬움', 1], ['medium', '보통', 2], ['hard', '어려움', 2]]) {
+  test(`${difficulty} starts, stays locked through rounds and resets on home`, () => {
+    const f = fixture();
+    f.click('mode', 'computer');
+    f.query(`input[value=${difficulty}]`).click();
+    f.query('input[data-name]').value = '수빈';
+    f.query('form').dispatchEvent(new f.window.Event('submit', { bubbles: true, cancelable: true }));
+    assert.equal(f.data('[data-difficulty]'), `난이도 ${label}`);
+    assert.equal(f.query('input[name=difficulty]'), null);
+    assert.match(f.data('[data-score]'), new RegExp(`컴퓨터.*풋워크 ${uses}회.*스매시 ${uses}회`));
+    f.digits('765'); f.click('secret'); f.guess('123');
+    f.click('next-round');
+    assert.equal(f.data('[data-difficulty]'), `난이도 ${label}`);
+    f.click('home'); f.click('confirm-home'); f.click('mode', 'computer');
+    assert.equal(f.query('input[name=difficulty]:checked').value, 'medium');
+  });
+}
 
 test('handoff removes secrets, the keypad and results from the DOM and resets reveal', () => {
   const f = fixture();

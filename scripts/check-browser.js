@@ -343,6 +343,50 @@ async function computer(page) {
   assert.deepEqual(storage, { local: 0, session: 0, database: 0, cookie: '' });
 }
 
+async function difficulties(page, suffix) {
+  for (const [value, label, uses] of [['easy', '쉬움', 1], ['medium', '보통', 2], ['hard', '어려움', 2]]) {
+    await page.goto(file);
+    await click(page, 'mode', 'computer');
+    assert.equal(await page.locator('input[name=difficulty]:checked').inputValue(), 'medium');
+    await page.getByRole('radio', { name: new RegExp(`^${label}`) }).check();
+    await layout(page, `${suffix}-${value}-selection`);
+    if (value === 'easy') {
+      await page.getByRole('radio', { name: /^쉬움/ }).focus();
+      await page.keyboard.press('ArrowDown');
+      assert.equal(await page.locator('input[name=difficulty]:checked').inputValue(), 'medium');
+      await page.keyboard.press('ArrowUp');
+      assert.equal(await page.locator('input[name=difficulty]:checked').inputValue(), 'easy');
+    }
+    await save(page, `${suffix}-${value}-selection`);
+    await page.getByRole('button', { name: '경기 시작' }).click();
+    assert.equal(await page.locator('[data-difficulty]').textContent(), `난이도 ${label}`);
+    assert.equal(await page.locator('input[name=difficulty]').count(), 0);
+    assert.match(await page.locator('.score-side').nth(1).textContent(), new RegExp(`풋워크 ${uses}회.*스매시 ${uses}회`));
+    await enter(page, '765', 'secret');
+    // Exercise a real computer turn before completing both rounds.
+    await enter(page, '712');
+    await click(page, 'advance');
+    await heading(page, /컴퓨터가 생각 중/);
+    await heading(page, '상대 숫자를 맞혀요');
+    await enter(page, '123');
+    await heading(page, /나 1판 승리/);
+    await click(page, 'next-round');
+    assert.equal(await page.locator('[data-difficulty]').textContent(), `난이도 ${label}`);
+    await enter(page, '765', 'secret');
+    await heading(page, '상대 숫자를 맞혀요');
+    await enter(page, '123');
+    await heading(page, /나 최종 승리/);
+    await layout(page, `${suffix}-${value}-final`);
+    await click(page, 'finish-home');
+    await click(page, 'mode', 'computer');
+    assert.equal(await page.locator('input[name=difficulty]:checked').inputValue(), 'medium');
+    await click(page, 'back');
+    await click(page, 'mode', 'friend');
+    assert.equal(await page.locator('input[name=difficulty]').count(), 0);
+  }
+  console.log(`${suffix} · 3종 난이도 선택·실제 컴퓨터 턴·2판 종료·홈 초기화·키보드 통과`);
+}
+
 async function touchHandoff(page) {
   await page.goto(file);
   await click(page, 'mode', 'friend');
@@ -419,6 +463,7 @@ try {
         const suffix = `${viewport.width}x${viewport.height}-${colorScheme}`;
         await friend(page, suffix);
         await computer(page);
+        if ((width === 390 || (width === 1280 && height === 720))) await difficulties(page, suffix);
         if (touch) await touchHandoff(page);
         const light = [242, 245, 235];
         const dark = [20, 39, 31];

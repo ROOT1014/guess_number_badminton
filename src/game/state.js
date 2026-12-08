@@ -1,5 +1,6 @@
 import { ALL_NUMBERS, isNumber, judge, reorder } from './rules.js';
 import { expandCandidates, filterCandidates } from './computer.js';
+import { DEFAULT_DIFFICULTY, difficultySettings } from './difficulty.js';
 
 function prepareRound(state, first, computerSecret) {
   return {
@@ -9,15 +10,19 @@ function prepareRound(state, first, computerSecret) {
       ...player,
       secret: player.computer ? computerSecret : null,
       candidates: player.computer ? ALL_NUMBERS : null,
-      footwork: 2, smash: 2, resting: false, notice: false, epoch: 0,
+      tried: player.computer ? [] : null,
+      footwork: player.computer ? difficultySettings(state.difficulty).footwork : 2,
+      smash: player.computer ? difficultySettings(state.difficulty).smash : 2,
+      resting: false, notice: false, epoch: 0,
     })),
   };
 }
 
-export function createMatch({ mode, names, first, computerSecret }) {
+export function createMatch({ mode, names, first, computerSecret, difficulty = DEFAULT_DIFFICULTY }) {
   if (mode === 'computer' && !isNumber(computerSecret)) throw new RangeError('Invalid computer secret');
+  if (mode === 'computer') difficultySettings(difficulty);
   const players = names.map((name, index) => ({ name, wins: 0, computer: mode === 'computer' && index === 1 }));
-  return prepareRound({ mode, players, round: 1 }, first, computerSecret);
+  return prepareRound({ mode, players, round: 1, difficulty: mode === 'computer' ? difficulty : null }, first, computerSecret);
 }
 
 function patchPlayer(state, index, changes) {
@@ -45,7 +50,10 @@ function submitGuess(state, { actor, digits }) {
   const entry = { type: 'guess', actor, digits, judgment, epoch: opponent.epoch, smash: state.smashStep > 0 };
   state.history = [...state.history, entry];
   const changes = { notice: false };
-  if (player.computer) changes.candidates = filterCandidates(player.candidates, digits, judgment);
+  if (player.computer) {
+    changes.candidates = filterCandidates(player.candidates, digits, judgment);
+    changes.tried = [...player.tried, digits];
+  }
   if (judgment.ins === 3) {
     patchPlayer(state, actor, { ...changes, wins: player.wins + 1 });
     state.phase = 'over';
@@ -88,7 +96,15 @@ export function applyAction(state, action) {
   const next = { ...state, players: [...state.players], skipped: [] };
   if (type === 'guess' && isNumber(digits)) return submitGuess(next, action);
   if (type === 'recover-candidates' && player.computer && player.candidates.length === 0) {
-    patchPlayer(next, actor, { candidates: ALL_NUMBERS });
+    // Rebuild from public evidence only, replaying opponent footwork in order.
+    let candidates = ALL_NUMBERS;
+    for (const entry of state.history) {
+      if (entry.type === 'guess' && entry.actor === actor) candidates = filterCandidates(candidates, entry.digits, entry.judgment);
+      if (entry.type === 'footwork' && entry.actor !== actor) candidates = expandCandidates(candidates);
+    }
+    // Contradictory/corrupt history must not cause the controller's single retry to throw.
+    if (!candidates.length) candidates = ALL_NUMBERS.filter(number => !player.tried.includes(number));
+    patchPlayer(next, actor, { candidates: candidates.length ? candidates : ALL_NUMBERS });
     return next;
   }
   if (state.smashStep > 0) return state;
@@ -101,7 +117,8 @@ export function applyAction(state, action) {
     patchPlayer(next, actor, { secret: digits, footwork: player.footwork - 1, notice: false, epoch: player.epoch + 1 });
     const target = 1 - actor;
     const opponent = state.players[target];
-    patchPlayer(next, target, { notice: true, candidates: opponent.computer ? expandCandidates(opponent.candidates) : null });
+    patchPlayer(next, target, { notice: true, candidates: opponent.computer ? expandCandidates(opponent.candidates) : null,
+      tried: opponent.computer ? [] : null });
     next.history = [...next.history, { type, actor }];
     return finishTurn(next, actor);
   }
@@ -125,7 +142,8 @@ export function visibleHistory(state) {
 }
 
 export function computerView(state, actor) {
-  const { candidates, secret, epoch, footwork, smash, resting } = state.players[actor];
+  const { candidates, secret, epoch, footwork, smash, resting, tried } = state.players[actor];
   const lastHit = state.history.findLast(entry => entry.type === 'guess' && entry.actor !== actor && entry.epoch === epoch);
-  return { candidates, secret, footwork, smash, resting, smashStep: state.smashStep, lastHit: lastHit?.judgment };
+  return { candidates, secret, footwork, smash, resting, tried: tried ?? [], difficulty: state.difficulty ?? DEFAULT_DIFFICULTY,
+    smashStep: state.smashStep, lastHit: lastHit?.judgment };
 }

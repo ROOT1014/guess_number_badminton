@@ -1,5 +1,6 @@
 import { DIGITS, formatJudgment } from '../game/rules.js';
 import { visibleHistory } from '../game/state.js';
+import { DEFAULT_DIFFICULTY, DIFFICULTIES, difficultySettings } from '../game/difficulty.js';
 
 export const FOOTWORK_NOTICE = '상대가 풋워크를 사용했어요! 공책에 적은 자리 단서는 지워요. 있는 숫자와 없는 숫자는 그대로예요.';
 
@@ -111,7 +112,8 @@ export function render(document, match, view) {
       width: '2400', height: '1800', decoding: 'async',
     });
     const reader = h('div', { class: 'rules-reader' },
-      h('div', { class: 'rules-scroll', tabindex: '0', 'aria-label': '규칙 인포그래픽' }, image));
+      h('div', { class: 'rules-scroll', tabindex: '0', 'aria-label': '규칙 인포그래픽' }, image),
+      line('쉬움 컴퓨터의 풋워크와 스매시는 각각 1회예요. 내 기술은 각각 2회예요.', 'helper'));
     const dialog = h('dialog', { class: 'rules-dialog', 'aria-labelledby': 'rules-title' },
       h('div', { class: 'rules-toolbar' }, h('h2', { id: 'rules-title' }, '숫자 배드민턴 놀이 규칙'),
         button('rules-zoom', '더 크게', { pressed: 'false' }),
@@ -145,6 +147,11 @@ export function render(document, match, view) {
         title('선수 이름'),
         h('p', { class: 'helper', id: 'name-hint' }, '최대 8자. 빈칸은 기본 이름으로 시작해요.'),
         h('form', { 'data-names': true },
+          !friend && h('fieldset', { class: 'difficulty-picker' },
+            h('legend', null, '컴퓨터 난이도'),
+            Object.entries(DIFFICULTIES).map(([value, setting]) => h('label', { class: 'difficulty-option' },
+              h('input', { type: 'radio', name: 'difficulty', value, checked: value === DEFAULT_DIFFICULTY }),
+              h('span', null, h('strong', null, setting.label), h('small', null, setting.description))))),
           label('name-one', friend ? '선수 1 이름' : '내 이름', friend ? '선수 1' : '나'),
           friend && label('name-two', '선수 2 이름', '선수 2'),
           h('div', { class: 'actions' }, button('back', '뒤로', { class: 'quiet' }),
@@ -159,7 +166,9 @@ export function render(document, match, view) {
 
     return h('section', { class: 'scoreboard', 'data-score': true, 'aria-label': '경기 점수판' },
       h('div', { class: 'score-meta' },
-        h('strong', null, `${match.round}판`), h('span', null, `선공 ${match.players[match.first].name}`), h('span', { class: 'series' }, '3판 2선승')),
+        h('strong', null, `${match.round}판`), h('span', null, `선공 ${match.players[match.first].name}`),
+        match.mode === 'computer' && h('span', { 'data-difficulty': match.difficulty }, `난이도 ${difficultySettings(match.difficulty).label}`),
+        h('span', { class: 'series' }, '3판 2선승')),
       h('div', { class: 'score-court' },
         match.players.map((player, index) => h('div', { class: `score-side${index === active ? ' active' : ''}` },
           h('div', { class: 'score-player' }, h('strong', { class: 'score-name' }, player.name),

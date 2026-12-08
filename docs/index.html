@@ -524,7 +524,7 @@ body:has(.rules-dialog[open]) { overflow: hidden; }
 .helper { max-width: 54ch; color: var(--muted); font-size: 1rem; margin-top: var(--space-2); }
 form[data-names] { display: grid; gap: var(--space-4); margin-top: var(--space-6); }
 form label { display: grid; gap: var(--space-1); color: var(--ink); font-size: 15px; font-weight: 700; }
-form input {
+form input[type="text"] {
   width: 100%;
   min-height: 48px;
   padding: var(--space-2) var(--space-3);
@@ -536,6 +536,16 @@ form input {
   font-size: 1rem;
 }
 form input::placeholder { color: var(--muted); opacity: 1; font-weight: 500; }
+.difficulty-picker { margin: 0; padding: 0; border: 0; display: grid; gap: var(--space-2); min-width: 0; }
+.difficulty-picker legend { padding: 0; margin-block-end: var(--space-2); font-weight: 800; }
+form .difficulty-option { display: flex; align-items: center; gap: var(--space-3); min-height: 60px; padding: var(--space-2) var(--space-3); border: 1px solid var(--edge); border-radius: var(--radius-control); cursor: pointer; }
+.difficulty-option input { width: 20px; height: 20px; flex: 0 0 20px; margin: 0; accent-color: var(--green); }
+.difficulty-option span { display: grid; gap: 0.125rem; }
+.difficulty-option small { color: var(--muted); font-weight: 500; font-size: 0.875rem; }
+.difficulty-option:has(input:checked) { background: var(--selected); border-color: var(--selected-edge); }
+.difficulty-option:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 3px; }
+@media (hover: hover) { .difficulty-option:hover { background: var(--lift); } }
+.score-meta { flex-wrap: wrap; }
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -967,6 +977,18 @@ button.slot:not(:disabled):active {
     return values[Math.floor(random() * values.length)];
   }
 
+  // src/game/difficulty.js
+  var DEFAULT_DIFFICULTY = "medium";
+  var DIFFICULTIES = Object.freeze({
+    easy: Object.freeze({ label: "쉬움", description: "부담 없이 도전해요.", logic: 0.6, footwork: 1, footworkChance: 0.3, smash: 1, smashChance: 0.4 }),
+    medium: Object.freeze({ label: "보통", description: "추리 실력을 키워요.", logic: 0.7, footwork: 2, footworkChance: 0.45, smash: 2, smashChance: 0.6 }),
+    hard: Object.freeze({ label: "어려움", description: "뛰어난 컴퓨터와 겨뤄요.", logic: 0.8, footwork: 2, footworkChance: 0.6, smash: 2, smashChance: 0.8 })
+  });
+  function difficultySettings(difficulty = DEFAULT_DIFFICULTY) {
+    if (!Object.hasOwn(DIFFICULTIES, difficulty)) throw new RangeError("Invalid difficulty");
+    return DIFFICULTIES[difficulty];
+  }
+
   // src/game/computer.js
   function filterCandidates(candidates, guess, judgment) {
     return candidates.filter((candidate) => {
@@ -982,16 +1004,28 @@ button.slot:not(:disabled):active {
       super("컴퓨터의 추리 후보가 비어 있어 전체 후보로 복구합니다.");
     }
   };
-  function chooseComputerAction({ candidates, secret, lastHit, footwork, smash, smashStep, resting }, random) {
+  function chooseComputerGuess({ candidates, tried = [], difficulty }, random) {
+    if (candidates.length === 0) throw new EmptyCandidatesError();
+    const logical = random() < difficultySettings(difficulty).logic;
+    if (!logical) {
+      const excluded = /* @__PURE__ */ new Set([...candidates, ...tried]);
+      const alternatives = ALL_NUMBERS.filter((number) => !excluded.has(number));
+      if (alternatives.length) return { digits: pick(alternatives, random), strategy: "random", fallback: false };
+    }
+    return { digits: pick(candidates, random), strategy: "logical", fallback: !logical };
+  }
+  function chooseComputerAction({ candidates, secret, lastHit, footwork, smash, smashStep, resting, ...options }, random) {
     if (resting) return null;
     if (candidates.length === 0) throw new EmptyCandidatesError();
+    const settings = difficultySettings(options.difficulty);
     if (!smashStep && candidates.length > 1) {
-      if (candidates.length <= 3 && smash > 0) return { type: "start-smash" };
-      if (footwork > 0 && lastHit?.ins === 2 && random() < 0.7) {
+      if (candidates.length <= 3 && smash > 0 && random() < settings.smashChance) return { type: "start-smash" };
+      if (footwork > 0 && lastHit?.ins === 2 && random() < settings.footworkChance) {
         return { type: "footwork", digits: pick(reorder(secret).slice(1), random) };
       }
     }
-    return { type: "guess", digits: pick(candidates, random) };
+    const { digits } = chooseComputerGuess({ candidates, ...options }, random);
+    return { type: "guess", digits };
   }
 
   // src/game/state.js
@@ -1011,18 +1045,20 @@ button.slot:not(:disabled):active {
         ...player,
         secret: player.computer ? computerSecret : null,
         candidates: player.computer ? ALL_NUMBERS : null,
-        footwork: 2,
-        smash: 2,
+        tried: player.computer ? [] : null,
+        footwork: player.computer ? difficultySettings(state.difficulty).footwork : 2,
+        smash: player.computer ? difficultySettings(state.difficulty).smash : 2,
         resting: false,
         notice: false,
         epoch: 0
       }))
     };
   }
-  function createMatch({ mode, names, first, computerSecret }) {
+  function createMatch({ mode, names, first, computerSecret, difficulty = DEFAULT_DIFFICULTY }) {
     if (mode === "computer" && !isNumber(computerSecret)) throw new RangeError("Invalid computer secret");
+    if (mode === "computer") difficultySettings(difficulty);
     const players = names.map((name, index) => ({ name, wins: 0, computer: mode === "computer" && index === 1 }));
-    return prepareRound({ mode, players, round: 1 }, first, computerSecret);
+    return prepareRound({ mode, players, round: 1, difficulty: mode === "computer" ? difficulty : null }, first, computerSecret);
   }
   function patchPlayer(state, index, changes) {
     state.players[index] = { ...state.players[index], ...changes };
@@ -1046,7 +1082,10 @@ button.slot:not(:disabled):active {
     const entry = { type: "guess", actor, digits, judgment, epoch: opponent.epoch, smash: state.smashStep > 0 };
     state.history = [...state.history, entry];
     const changes = { notice: false };
-    if (player.computer) changes.candidates = filterCandidates(player.candidates, digits, judgment);
+    if (player.computer) {
+      changes.candidates = filterCandidates(player.candidates, digits, judgment);
+      changes.tried = [...player.tried, digits];
+    }
     if (judgment.ins === 3) {
       patchPlayer(state, actor, { ...changes, wins: player.wins + 1 });
       state.phase = "over";
@@ -1088,7 +1127,13 @@ button.slot:not(:disabled):active {
     const next = { ...state, players: [...state.players], skipped: [] };
     if (type === "guess" && isNumber(digits)) return submitGuess(next, action);
     if (type === "recover-candidates" && player.computer && player.candidates.length === 0) {
-      patchPlayer(next, actor, { candidates: ALL_NUMBERS });
+      let candidates = ALL_NUMBERS;
+      for (const entry of state.history) {
+        if (entry.type === "guess" && entry.actor === actor) candidates = filterCandidates(candidates, entry.digits, entry.judgment);
+        if (entry.type === "footwork" && entry.actor !== actor) candidates = expandCandidates(candidates);
+      }
+      if (!candidates.length) candidates = ALL_NUMBERS.filter((number) => !player.tried.includes(number));
+      patchPlayer(next, actor, { candidates: candidates.length ? candidates : ALL_NUMBERS });
       return next;
     }
     if (state.smashStep > 0) return state;
@@ -1101,7 +1146,11 @@ button.slot:not(:disabled):active {
       patchPlayer(next, actor, { secret: digits, footwork: player.footwork - 1, notice: false, epoch: player.epoch + 1 });
       const target = 1 - actor;
       const opponent = state.players[target];
-      patchPlayer(next, target, { notice: true, candidates: opponent.computer ? expandCandidates(opponent.candidates) : null });
+      patchPlayer(next, target, {
+        notice: true,
+        candidates: opponent.computer ? expandCandidates(opponent.candidates) : null,
+        tried: opponent.computer ? [] : null
+      });
       next.history = [...next.history, { type, actor }];
       return finishTurn(next, actor);
     }
@@ -1123,9 +1172,19 @@ button.slot:not(:disabled):active {
     });
   }
   function computerView(state, actor) {
-    const { candidates, secret, epoch, footwork, smash, resting } = state.players[actor];
+    const { candidates, secret, epoch, footwork, smash, resting, tried } = state.players[actor];
     const lastHit = state.history.findLast((entry) => entry.type === "guess" && entry.actor !== actor && entry.epoch === epoch);
-    return { candidates, secret, footwork, smash, resting, smashStep: state.smashStep, lastHit: lastHit?.judgment };
+    return {
+      candidates,
+      secret,
+      footwork,
+      smash,
+      resting,
+      tried: tried ?? [],
+      difficulty: state.difficulty ?? DEFAULT_DIFFICULTY,
+      smashStep: state.smashStep,
+      lastHit: lastHit?.judgment
+    };
   }
 
   // src/ui/render.js
@@ -1250,7 +1309,8 @@ button.slot:not(:disabled):active {
       const reader = h(
         "div",
         { class: "rules-reader" },
-        h("div", { class: "rules-scroll", tabindex: "0", "aria-label": "규칙 인포그래픽" }, image)
+        h("div", { class: "rules-scroll", tabindex: "0", "aria-label": "규칙 인포그래픽" }, image),
+        line("쉬움 컴퓨터의 풋워크와 스매시는 각각 1회예요. 내 기술은 각각 2회예요.", "helper")
       );
       const dialog = h(
         "dialog",
@@ -1318,6 +1378,17 @@ button.slot:not(:disabled):active {
           h(
             "form",
             { "data-names": true },
+            !friend && h(
+              "fieldset",
+              { class: "difficulty-picker" },
+              h("legend", null, "컴퓨터 난이도"),
+              Object.entries(DIFFICULTIES).map(([value, setting]) => h(
+                "label",
+                { class: "difficulty-option" },
+                h("input", { type: "radio", name: "difficulty", value, checked: value === DEFAULT_DIFFICULTY }),
+                h("span", null, h("strong", null, setting.label), h("small", null, setting.description))
+              ))
+            ),
             label("name-one", friend ? "선수 1 이름" : "내 이름", friend ? "선수 1" : "나"),
             friend && label("name-two", "선수 2 이름", "선수 2"),
             h(
@@ -1343,6 +1414,7 @@ button.slot:not(:disabled):active {
           { class: "score-meta" },
           h("strong", null, `${match.round}판`),
           h("span", null, `선공 ${match.players[match.first].name}`),
+          match.mode === "computer" && h("span", { "data-difficulty": match.difficulty }, `난이도 ${difficultySettings(match.difficulty).label}`),
           h("span", { class: "series" }, "3판 2선승")
         ),
         h(
@@ -1687,7 +1759,7 @@ button.slot:not(:disabled):active {
     return [...value.normalize("NFC")].slice(0, LIMIT).join("");
   }
   function readNames(form, mode) {
-    const values = [...form.querySelectorAll("input")].map((field) => limitName(field.value.trim()));
+    const values = [...form.querySelectorAll("input[data-name]")].map((field) => limitName(field.value.trim()));
     if (mode === "computer") return [values[0] === "컴퓨터" ? "컴퓨터 (나)" : values[0] || "나", "컴퓨터"];
     const [first, second] = [values[0] || "선수 1", values[1] || "선수 2"];
     return first === second ? [`${first} (1)`, `${second} (2)`] : [first, second];
@@ -2084,7 +2156,8 @@ button.slot:not(:disabled):active {
       const names = readNames(event.target, view.mode);
       const first = Math.floor(random() * 2);
       const computerSecret = view.mode === "computer" ? pick(ALL_NUMBERS, random) : void 0;
-      match = createMatch({ mode: view.mode, names, first, computerSecret });
+      const difficulty = event.target.querySelector('input[name="difficulty"]:checked')?.value ?? DEFAULT_DIFFICULTY;
+      match = createMatch({ mode: view.mode, names, first, computerSecret, difficulty });
       resetInput();
       show("setup");
     });
