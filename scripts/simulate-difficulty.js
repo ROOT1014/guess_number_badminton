@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { ALL_NUMBERS, isNumber, judge, pick, reorder } from '../src/game/rules.js';
 import { chooseComputerAction, chooseComputerGuess, filterCandidates, expandCandidates } from '../src/game/computer.js';
 import { createMatch, applyAction, computerView } from '../src/game/state.js';
+import { DIFFICULTIES } from '../src/game/difficulty.js';
 
 // Frozen behavior from baseline c4662de, before difficulty changes.
 function legacy({ candidates, secret, lastHit, footwork, smash, smashStep, resting }, random) {
@@ -21,14 +22,25 @@ function seeded(seed) {
 const ROUNDS = 10000;
 const policies = ['legacy', 'hard', 'medium', 'easy'];
 function summary(values) {
+  assert.ok(values.length, 'empty attack sample');
   const sorted = [...values].sort((a, b) => a - b);
   const distribution = {};
   for (const n of values) distribution[n] = (distribution[n] ?? 0) + 1;
   return { count: values.length, mean: values.reduce((a, b) => a + b, 0) / values.length,
-    median: (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2, distribution };
+    median: (sorted[Math.floor((sorted.length - 1) / 2)] + sorted[Math.floor(sorted.length / 2)]) / 2, distribution,
+    within5Ratio: values.filter(n => n <= 5).length / values.length,
+    within6Ratio: values.filter(n => n <= 6).length / values.length };
+}
+function selections(counts) {
+  const total = counts.logical + counts.random;
+  return { ...counts, logicalRatio: counts.logical / total, randomRatio: counts.random / total,
+    logicalRollRatio: (counts.logical - counts.fallback) / total,
+    randomRollRatio: (counts.random + counts.fallback) / total };
 }
 const results = { baseline: 'c4662deeb14a737c4cb561e1d3e5fd9c5b780f55', roundsPerPolicyPerExperiment: ROUNDS,
-  seed: 20261208, opponent: 'frozen legacy', notes: 'Independent RNG streams per player/round. Paired secrets, alternating first. Pure guessing has no skills. Full-match attack counts include winners only; losses are censored.', guessing: {}, matches: {} };
+  seed: 20261208, opponent: 'frozen legacy', configuration: DIFFICULTIES,
+  previousResults: 'difficulty-simulation-60-70-80.json', previousSource: 'f147431537d617793873c02eb1c985cf2ec144b6',
+  notes: 'Independent RNG streams per player/round. Paired secrets, alternating first. Pure guessing has no skills. Full-match attack counts include winners only; losses are censored. Actual logical selections include fallback; logicalRollRatio excludes fallback. Assertions abort on errors before writing results.', guessing: {}, matches: {} };
 for (const policy of policies) {
   const attacks = [];
   const counts = { logical: 0, random: 0, fallback: 0 };
@@ -52,8 +64,7 @@ for (const policy of policies) {
       if (judgment.ins === 3) { attacks.push(n); break; }
     }
   }
-  const total = counts.logical + counts.random;
-  results.guessing[policy] = { ...summary(attacks), ...counts, logicalRatio: counts.logical / total };
+  results.guessing[policy] = { ...summary(attacks), ...selections(counts), errors: 0 };
 
   const winningAttacks = [];
   const skills = { footwork: 0, smash: 0 };
@@ -76,6 +87,7 @@ for (const policy of policies) {
       const draws = [];
       const random = () => { const value = streams[actor](); draws.push(value); return value; };
       const action = actor === 0 || policy === 'legacy' ? legacy(view, random) : chooseComputerAction(view, random);
+      if (action.type === 'guess') assert.ok(isNumber(action.digits));
       if (actor === 1) {
         if (action.type === 'footwork') skills.footwork++;
         if (action.type === 'start-smash') skills.smash++;
@@ -84,8 +96,7 @@ for (const policy of policies) {
           assert.ok(!view.tried.includes(action.digits), `${policy}: repeated attack`);
           const logical = view.candidates.includes(action.digits);
           choices[logical ? 'logical' : 'random']++;
-          const threshold = { easy: .6, medium: .7, hard: .8 }[policy];
-          if (policy !== 'legacy' && logical && draws.at(-2) >= threshold) choices.fallback++;
+          if (policy !== 'legacy' && logical && draws.at(-2) >= DIFFICULTIES[policy].logic) choices.fallback++;
         }
       }
       const next = applyAction(state, { ...action, actor });
@@ -96,12 +107,27 @@ for (const policy of policies) {
       assert.ok(next.players[1].candidates.includes(next.players[0].secret));
       state = next;
     }
+    assert.ok(state.winner === 0 || state.winner === 1);
+    assert.equal(state.history.at(-1).judgment.ins, 3);
     if (state.winner === 1) { wins++; winningAttacks.push(n); }
   }
   results.matches[policy] = { wins, winRate: wins / ROUNDS, winningAttacks: summary(winningAttacks),
-    meanFootwork: skills.footwork / ROUNDS, meanSmash: skills.smash / ROUNDS, ...choices, errors: 0 };
+    meanFootwork: skills.footwork / ROUNDS, meanSmash: skills.smash / ROUNDS, ...selections(choices), errors: 0 };
   console.log(policy, JSON.stringify({ attacks: results.guessing[policy].mean, winRate: wins / ROUNDS,
     footwork: skills.footwork / ROUNDS, smash: skills.smash / ROUNDS }));
+}
+// The archived pre-adjustment run is immutable; verify its common baseline still reproduces.
+const previous = JSON.parse(await readFile(new URL(`../reports/${results.previousResults}`, import.meta.url), 'utf8'));
+for (const experiment of ['guessing', 'matches']) {
+  for (const [key, value] of Object.entries(previous[experiment].legacy)) {
+    if (key === 'winningAttacks') {
+      for (const [metric, expected] of Object.entries(value)) assert.deepEqual(results[experiment].legacy[key][metric], expected);
+    } else assert.deepEqual(results[experiment].legacy[key], value);
+  }
+}
+for (const [stronger, weaker] of [['legacy', 'hard'], ['hard', 'medium'], ['medium', 'easy']]) {
+  assert.ok(results.guessing[stronger].mean < results.guessing[weaker].mean, `${stronger} vs ${weaker}: guessing order`);
+  assert.ok(results.matches[stronger].winRate > results.matches[weaker].winRate, `${stronger} vs ${weaker}: win-rate order`);
 }
 await mkdir(new URL('../reports/', import.meta.url), { recursive: true });
 await writeFile(new URL('../reports/difficulty-simulation.json', import.meta.url), JSON.stringify(results, null, 2) + '\n');

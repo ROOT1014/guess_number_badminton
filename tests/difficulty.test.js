@@ -19,7 +19,7 @@ function guess(state, digits) { return applyAction(state, { type: 'guess', actor
 
 test('configuration exactly matches all agreed settings and rejects unknown values', () => {
   assert.deepEqual(Object.values(DIFFICULTIES).map(({ logic, footwork, footworkChance, smash, smashChance }) =>
-    [logic, footwork, footworkChance, smash, smashChance]), [[.6, 1, .3, 1, .4], [.7, 2, .45, 2, .6], [.8, 2, .6, 2, .8]]);
+    [logic, footwork, footworkChance, smash, smashChance]), [[.5, 1, .3, 1, .4], [.6, 2, .45, 2, .6], [.7, 2, .6, 2, .8]]);
   assert.equal(difficultySettings(), DIFFICULTIES.medium);
   assert.throws(() => ready('unknown'), RangeError);
   assert.throws(() => ready('toString'), RangeError);
@@ -70,7 +70,7 @@ for (const [difficulty, settings] of Object.entries(DIFFICULTIES)) {
 
 test('random pool exhaustion falls back to logical without an extra roll or invalid number', () => {
   for (const view of [{ candidates: ALL_NUMBERS }, { candidates: ['123'], tried: ALL_NUMBERS.filter(n => n !== '123') }]) {
-    const choice = chooseComputerGuess({ ...view, difficulty: 'easy' }, sequence(.6, 0));
+    const choice = chooseComputerGuess({ ...view, difficulty: 'easy' }, sequence(DIFFICULTIES.easy.logic, 0));
     assert.equal(choice.strategy, 'logical');
     assert.equal(choice.fallback, true);
     assert.equal(choice.digits, '123');
@@ -102,10 +102,10 @@ test('each smash attack rolls independently and second uses first updated candid
   assert.equal(state.smashStep, 2);
   const view = computerView(state, 1);
   assert.deepEqual(view.candidates, filterCandidates(ALL_NUMBERS, '123', judge('347', '123')));
-  const random = chooseComputerAction(view, sequence(.8, 0));
+  const random = chooseComputerAction(view, sequence(DIFFICULTIES.hard.logic, 0));
   assert.ok(!view.candidates.includes(random.digits));
   assert.notEqual(random.digits, first.digits);
-  const logical = chooseComputerAction(view, sequence(.8 - 1e-9, 0));
+  const logical = chooseComputerAction(view, sequence(DIFFICULTIES.hard.logic - 1e-9, 0));
   assert.ok(view.candidates.includes(logical.digits));
 });
 
