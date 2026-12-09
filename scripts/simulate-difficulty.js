@@ -39,7 +39,7 @@ function selections(counts) {
 }
 const results = { baseline: 'c4662deeb14a737c4cb561e1d3e5fd9c5b780f55', roundsPerPolicyPerExperiment: ROUNDS,
   seed: 20261208, opponent: 'frozen legacy', configuration: DIFFICULTIES,
-  previousResults: 'difficulty-simulation-60-70-80.json', previousSource: 'f147431537d617793873c02eb1c985cf2ec144b6',
+  previousResults: 'difficulty-simulation-50-60-70.json', previousSource: 'ed4e5c1ff752a8d68a0838a2bae57c39c4d50341',
   notes: 'Independent RNG streams per player/round. Paired secrets, alternating first. Pure guessing has no skills. Full-match attack counts include winners only; losses are censored. Actual logical selections include fallback; logicalRollRatio excludes fallback. Assertions abort on errors before writing results.', guessing: {}, matches: {} };
 for (const policy of policies) {
   const attacks = [];

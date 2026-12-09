@@ -19,7 +19,7 @@ function guess(state, digits) { return applyAction(state, { type: 'guess', actor
 
 test('configuration exactly matches all agreed settings and rejects unknown values', () => {
   assert.deepEqual(Object.values(DIFFICULTIES).map(({ logic, footwork, footworkChance, smash, smashChance }) =>
-    [logic, footwork, footworkChance, smash, smashChance]), [[.5, 1, .3, 1, .4], [.6, 2, .45, 2, .6], [.7, 2, .6, 2, .8]]);
+    [logic, footwork, footworkChance, smash, smashChance]), [[.4, 1, .3, 1, .4], [.5, 2, .45, 2, .6], [.6, 2, .6, 2, .8]]);
   assert.equal(difficultySettings(), DIFFICULTIES.medium);
   assert.throws(() => ready('unknown'), RangeError);
   assert.throws(() => ready('toString'), RangeError);

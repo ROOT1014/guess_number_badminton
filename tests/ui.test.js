@@ -68,7 +68,7 @@ test('computer selection offers three difficulties with medium default; friend o
   assert.equal(f.document.querySelectorAll('input[name=difficulty]').length, 3);
   assert.equal(f.query('input[name=difficulty]:checked').value, 'medium');
   assert.match(f.data('fieldset'), /쉬움.*부담 없이 도전해요.*보통.*추리 실력을 키워요.*어려움.*뛰어난 컴퓨터와 겨뤄요/s);
-  assert.doesNotMatch(f.data('fieldset'), /%|50|60|70|80/);
+  assert.doesNotMatch(f.data('fieldset'), /%|40|50|60|70|80/);
   const friend = fixture();
   friend.names('friend');
   assert.equal(friend.query('[data-difficulty], input[name=difficulty]'), null);
